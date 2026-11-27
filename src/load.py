@@ -62,6 +62,10 @@ UPDATE_PREFERRED_ID = """
       )
 """
 
+# The report lists the added versions, but at most this many lines:
+# a full load adds about 27,000 versions.
+MAX_REPORTED_VERSIONS = 20
+
 
 def to_db_value(value):
     """pandas marks missing values as NaN / NA; psycopg needs None for NULL."""
@@ -69,10 +73,15 @@ def to_db_value(value):
 
 
 def load_events(conn, events):
-    """Insert or update every event version. Returns counts and skipped events."""
+    """Insert or update every event version.
+
+    Returns counts, skipped events and the added versions; each added version
+    is (kind, usgs_id, time, mag, place), kind = "new earthquake" or "new version".
+    """
     new_earthquakes = 0
     new_versions = 0
     skipped = []
+    added = []
 
     # Oldest version first, so the newest one is processed last.
     rows = events.sort_values("updated").to_dict("records")
@@ -91,10 +100,12 @@ def load_events(conn, events):
             # 2. New earthquake, or the one we already know.
             if matches:
                 earthquake_id = matches[0]
+                kind = "new version"
             else:
                 cur.execute(INSERT_EARTHQUAKE, (row["id"],))
                 earthquake_id = cur.fetchone()[0]
                 new_earthquakes += 1
+                kind = "new earthquake"
 
             # 3. Ids. The preferred-id foreign key is checked at COMMIT,
             #    so the earthquake row could be inserted before its ids.
@@ -107,6 +118,8 @@ def load_events(conn, events):
             params["earthquake_id"] = earthquake_id
             cur.execute(INSERT_VERSION, params)
             new_versions += cur.rowcount
+            if cur.rowcount:
+                added.append((kind, row["id"], row["time"], row["mag"], row["place"]))
 
             # 5. Keep the preferred id up to date.
             cur.execute(UPDATE_PREFERRED_ID, {
@@ -118,13 +131,18 @@ def load_events(conn, events):
             if number % 5000 == 0:
                 print(f"  {number} of {len(rows)} processed")
 
-    return new_earthquakes, new_versions, skipped
+    return new_earthquakes, new_versions, skipped, added
 
 
-def report_result(new_earthquakes, new_versions, skipped):
-    """Print the load result; exit with code 1 if any event was skipped."""
+def report_result(new_earthquakes, new_versions, skipped, added):
+    """Print the load result and the added versions; exit with code 1 if any
+    event was skipped."""
     print(f"\nDone: {new_earthquakes} new earthquakes, {new_versions} new versions "
           f"added to the database")
+    for kind, usgs_id, time, mag, place in added[:MAX_REPORTED_VERSIONS]:
+        print(f"  {kind:<14}  {usgs_id:<12}  {time:%Y-%m-%d %H:%M} UTC  M{mag}  {place}")
+    if len(added) > MAX_REPORTED_VERSIONS:
+        print(f"  ... and {len(added) - MAX_REPORTED_VERSIONS} more")
     if skipped:
         print(f"Skipped {len(skipped)} events whose ids match more than one "
               f"stored earthquake (USGS merged them):")
