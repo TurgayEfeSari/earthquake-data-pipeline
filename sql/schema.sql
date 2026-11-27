@@ -1,5 +1,5 @@
 -- Database schema for the earthquake data pipeline.
--- Design decisions and their reasons are in the decision log.
+-- The comment above each table and constraint explains why it is there.
 --
 -- Run once on an empty database:
 --   psql -U earthquake_app -d earthquake_db -v ON_ERROR_STOP=1 -f sql/schema.sql

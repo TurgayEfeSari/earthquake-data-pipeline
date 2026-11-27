@@ -60,8 +60,8 @@ EARTH_RADIUS_KM = 6371.0
 MIN_SAMPLES = 10
 # eps values to compare (km), around the bend of the k-distance curve (35-55 km).
 EPS_CANDIDATES_KM = [20, 30, 40, 45, 50, 60]
-# Chosen eps: the largest value before the first questionable merge of two
-# different structures (at 45 km). Reasons and alternatives: decision log.
+# Chosen eps: the largest value before two different structures join (45 km:
+# Hellenic arc + Antalya Gulf; 50 km: East Anatolian Fault + Erzurum-Kars).
 EPS_KM = 40
 
 # Column names with units, used only in printed tables.
