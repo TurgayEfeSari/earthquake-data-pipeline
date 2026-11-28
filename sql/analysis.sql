@@ -41,8 +41,9 @@ LIMIT 10;
 
 
 -- 3. Magnitude distribution in 0.5 bins (2.5 = 2.5 to 2.9, 3.0 = 3.0 to 3.4, ...).
---    Small earthquakes are far more common than large ones; this is the
---    starting point of the Gutenberg-Richter model in Stage 9.
+--    Small earthquakes are far more common than large ones (roughly 10 times
+--    more for each magnitude step down, the Gutenberg-Richter law). Where the
+--    counts stop growing toward small magnitudes, the catalog misses events.
 SELECT
     floor(mag * 2) / 2  AS mag_bin,
     count(*)            AS earthquakes

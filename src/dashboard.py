@@ -23,7 +23,7 @@ PROJECT_DIR = Path(__file__).resolve().parent.parent
 CLUSTER_MAP = PROJECT_DIR / "images" / "clusters_map.png"
 CLUSTER_TABLE = PROJECT_DIR / "results" / "clusters.csv"
 
-# Default filters: the complete part of the catalog (Stage 7).
+# Default filters: the complete part of the catalog (query 1 in sql/analysis.sql).
 DEFAULT_MIN_MAGNITUDE = 4.5
 DEFAULT_START_YEAR = 1973
 MAGNITUDE_RANGE = (2.5, 8.0)  # smallest and largest value the filter allows

@@ -2,8 +2,8 @@
 
 Data: the latest version of each earthquake (view earthquake_current),
 type 'earthquake', M4.5+, from 1973 on. Below M4.5 and before 1973 the
-catalog is incomplete in this region (Stage 7), so areas with denser station
-networks would look more active than they are.
+catalog is incomplete in this region (query 1 in sql/analysis.sql), so
+areas with denser station networks would look more active than they are.
 
 This model describes where earthquakes happened in the past.
 It does not predict earthquakes.

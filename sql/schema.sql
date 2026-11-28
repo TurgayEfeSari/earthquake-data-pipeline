@@ -70,7 +70,7 @@ CREATE TABLE earthquake_version (
 );
 
 -- Primary keys and UNIQUE constraints get an index automatically.
--- Extra indexes, each tested with EXPLAIN (ANALYZE, BUFFERS) in Stage 8:
+-- Extra indexes, each tested with EXPLAIN (ANALYZE, BUFFERS):
 
 -- update.py runs SELECT max(updated) every day. In the primary key index
 -- "updated" is the second column, so it cannot be used for this query.
