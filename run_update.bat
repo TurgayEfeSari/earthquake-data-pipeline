@@ -7,7 +7,12 @@ rem Work in the folder of this file, whatever folder the task starts in.
 cd /d "%~dp0"
 if not exist logs mkdir logs
 
-rem Write the log in UTF-8, not the Windows code page.
+rem Write the log in UTF-8, not the Windows code page: chcp 65001 for the
+rem lines cmd.exe writes itself (on Turkish Windows the date line can hold a
+rem Turkish letter, e.g. the day name for Wednesday), PYTHONUTF8 for the output
+rem of Python. One file in two encodings makes editors show both wrong.
+rem >nul hides chcp's "Active code page" message. Keep this file ASCII only.
+chcp 65001 >nul
 set PYTHONUTF8=1
 
 echo ==== %date% %time% ==== >> logs\update.log
