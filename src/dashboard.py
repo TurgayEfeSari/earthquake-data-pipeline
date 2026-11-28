@@ -17,7 +17,11 @@ import streamlit as st
 
 from db import get_connection
 
-IMAGES_DIR = Path(__file__).resolve().parent.parent / "images"
+# Files made by src/model.py: the cluster map (images/) and the cluster
+# table (results/). Both come from the same run, so their cluster ids match.
+PROJECT_DIR = Path(__file__).resolve().parent.parent
+CLUSTER_MAP = PROJECT_DIR / "images" / "clusters_map.png"
+CLUSTER_TABLE = PROJECT_DIR / "results" / "clusters.csv"
 
 # Default filters: the complete part of the catalog (Stage 7).
 DEFAULT_MIN_MAGNITUDE = 4.5
@@ -74,6 +78,20 @@ TABLE_FORMAT = {
     "Magnitude": st.column_config.NumberColumn(format="%.1f", width=80),
     "Scale": st.column_config.TextColumn(width=55),
     "Depth (km)": st.column_config.NumberColumn(format="%.1f", width=85),
+}
+
+# How the cluster table is drawn: the same idea as TABLE_FORMAT. The last
+# column (place of the strongest earthquake) takes the space that is left.
+# Numbers are right-aligned by default; here they are left-aligned like the
+# text columns (lat, lon and years are text, such as "35.0-38.2").
+CLUSTER_FORMAT = {
+    "cluster": st.column_config.NumberColumn(width=60, alignment="left"),
+    "earthquakes": st.column_config.NumberColumn(width=90, alignment="left"),
+    "lat (deg N)": st.column_config.TextColumn(width=90),
+    "lon (deg E)": st.column_config.TextColumn(width=90),
+    "years": st.column_config.TextColumn(width=90),
+    "busiest year (%)": st.column_config.NumberColumn(width=115, alignment="left"),
+    "max mag": st.column_config.NumberColumn(format="%.1f", width=75, alignment="left"),
 }
 
 # Text shown when the mouse is over a circle on the map: only the magnitude.
@@ -591,8 +609,17 @@ with right:
 st.header("Seismic zones (DBSCAN)")
 st.caption("Made by src/model.py from M4.5+ earthquakes since 1973; the filters "
            "above do not change it. Run model.py again to redraw it with new data.")
-cluster_map = IMAGES_DIR / "clusters_map.png"
-if cluster_map.exists():
-    st.image(str(cluster_map))
+# Shown only together: a map without its table (or the other way round)
+# could come from different runs, with different cluster ids.
+if CLUSTER_MAP.exists() and CLUSTER_TABLE.exists():
+    st.image(str(CLUSTER_MAP))
+    st.caption("One row per cluster, largest first; cluster = the number on the map. "
+               "busiest year (%) = share of the cluster's earthquakes in its most active "
+               "year (over 50%: mostly one aftershock sequence). strongest earthquake = "
+               "year and USGS place of the largest one.")
+    # Read on every rerun, not cached: the file is small, and a new
+    # model.py run shows up at once. UTF-8, as model.py writes it.
+    clusters = pd.read_csv(CLUSTER_TABLE, encoding="utf-8")
+    st.dataframe(clusters, hide_index=True, column_config=CLUSTER_FORMAT, height="content")
 else:
-    st.info("Run python src/model.py to create the cluster map.")
+    st.info("Run python src/model.py to create the cluster map and table.")

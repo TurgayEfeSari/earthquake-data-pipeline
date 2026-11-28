@@ -22,8 +22,11 @@ from sklearn.neighbors import NearestNeighbors
 from db import get_connection
 from transform import MAX_LATITUDE, MAX_LONGITUDE, MIN_LATITUDE, MIN_LONGITUDE
 
-# images/ relative to the project root, so the script works from any folder.
-IMAGES_DIR = Path(__file__).resolve().parent.parent / "images"
+# Output folders relative to the project root, so the script works from any
+# folder: images/ for charts, results/ for tables (read by the dashboard).
+PROJECT_DIR = Path(__file__).resolve().parent.parent
+IMAGES_DIR = PROJECT_DIR / "images"
+RESULTS_DIR = PROJECT_DIR / "results"
 
 # A few cities, only to help the reader find places on the map (lat, lon).
 CITIES = {
@@ -199,17 +202,14 @@ def print_sensitivity(coordinates):
     print(pd.DataFrame(rows).to_string(index=False))
 
 
-def describe_clusters(events, labels, eps_km):
-    """Print one row per cluster, largest first, to see what each cluster is."""
+def cluster_table(events, labels):
+    """Return one row per cluster, largest first, to see what each cluster is.
+
+    Noise (label -1) is left out. The same table is printed and saved as CSV,
+    so the dashboard shows exactly what model.py found.
+    """
     clustered = events.assign(cluster=labels, year=events["time"].dt.year)
     clustered = clustered[clustered["cluster"] != -1]
-    print(f"\n--- Clusters with eps = {eps_km} km: {clustered['cluster'].nunique()} clusters, "
-          f"noise left out ---")
-    print("lat / lon = from the southern / western edge to the northern / eastern edge (degrees).")
-    print("years = first and last year with an earthquake in the cluster.")
-    print("busiest year (%) = share of the cluster's earthquakes in its most active year:")
-    print("high (over 50%) = mostly one aftershock sequence; low = activity over many years.")
-    print("Cluster numbers are only names: they change when eps changes.")
     rows = []
     for cluster, group in clustered.groupby("cluster"):
         strongest = group.loc[group["mag"].idxmax()]
@@ -222,11 +222,33 @@ def describe_clusters(events, labels, eps_km):
             "years": f"{group['year'].min()}-{group['year'].max()}",
             "busiest year (%)": round(100 * busiest_share),
             "max mag": strongest["mag"],
-            # Place kept short so a row fits in a wide terminal window.
-            "strongest earthquake": f"{strongest['year']}, {strongest['place'][:30]}",
+            "strongest earthquake": f"{strongest['year']}, {strongest['place']}",
         })
-    table = pd.DataFrame(rows).sort_values("earthquakes", ascending=False)
-    print(table.to_string(index=False))
+    return pd.DataFrame(rows).sort_values("earthquakes", ascending=False)
+
+
+def print_clusters(table, eps_km):
+    """Print the cluster table with a short guide to its columns."""
+    print(f"\n--- Clusters with eps = {eps_km} km: {len(table)} clusters, noise left out ---")
+    print("lat / lon = from the southern / western edge to the northern / eastern edge (degrees).")
+    print("years = first and last year with an earthquake in the cluster.")
+    print("busiest year (%) = share of the cluster's earthquakes in its most active year:")
+    print("high (over 50%) = mostly one aftershock sequence; low = activity over many years.")
+    print("Cluster numbers are only names: they change when eps changes.")
+    # Place cut to 36 characters ("year, " + 30) so a row fits in a wide
+    # terminal window; the CSV keeps the full text.
+    short = table.assign(**{"strongest earthquake": table["strongest earthquake"].str[:36]})
+    print(short.to_string(index=False))
+
+
+def save_cluster_table(table, path):
+    """Save the cluster table as CSV for the dashboard.
+
+    UTF-8, because place names can contain letters such as ü or ş.
+    """
+    path.parent.mkdir(exist_ok=True)
+    table.to_csv(path, index=False, encoding="utf-8")
+    print(f"\nCluster table saved to {path}")
 
 
 def plot_clusters(events, labels, path):
@@ -322,6 +344,8 @@ if __name__ == "__main__":
     print_k_distances(distances_km)
     print_sensitivity(coordinates)
     labels = run_dbscan(coordinates, EPS_KM)
-    describe_clusters(events, labels, EPS_KM)
+    table = cluster_table(events, labels)
+    print_clusters(table, EPS_KM)
+    save_cluster_table(table, RESULTS_DIR / "clusters.csv")
     plot_clusters(events, labels, IMAGES_DIR / "clusters_map.png")
     plot_k_distances(distances_km, IMAGES_DIR / "k_distance.png")
