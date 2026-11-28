@@ -2,8 +2,8 @@
 
 An end-to-end data pipeline for earthquakes in and around Turkey. It downloads
 the USGS Earthquake Catalog, cleans the data with pandas, stores it in
-PostgreSQL, updates it every day, analyzes it with SQL, and finds seismic zones
-with DBSCAN clustering.
+PostgreSQL, updates it every day, analyzes it with SQL, finds seismic zones
+with DBSCAN clustering, and shows the results in a Streamlit dashboard.
 
 ![DBSCAN clusters of M4.5+ earthquakes since 1973](images/clusters_map.png)
 
@@ -11,7 +11,7 @@ with DBSCAN clustering.
 > predict earthquakes.
 
 **Tech stack:** Python, pandas, psycopg, requests, scikit-learn, matplotlib,
-PostgreSQL, Windows Task Scheduler
+Streamlit (with pydeck and Altair), PostgreSQL, Windows Task Scheduler
 
 ## Features
 
@@ -26,6 +26,9 @@ PostgreSQL, Windows Task Scheduler
 - **Clustering:** DBSCAN on epicenters (M4.5+ since 1973, haversine distance)
   finds 17 seismic zones, such as the East Anatolian Fault, the Hellenic arc and
   the Marmara Sea.
+- **Dashboard:** a Streamlit page with magnitude and year filters, a clickable
+  map, earthquakes per year, the strongest and latest earthquakes, and the
+  DBSCAN clusters.
 
 ## Architecture
 
@@ -40,6 +43,10 @@ flowchart LR
     DB -->|"view earthquake_current"| SQL["sql/analysis.sql"]
     DB --> MODEL["model.py<br/>DBSCAN"]
     MODEL --> IMG["images/*.png"]
+    MODEL --> CSV["results/clusters.csv"]
+    DB --> DASH["dashboard.py<br/>Streamlit"]
+    IMG --> DASH
+    CSV --> DASH
 ```
 
 ## Database schema
@@ -99,11 +106,21 @@ psql -U earthquake_app -d earthquake_db -f sql/views.sql
 python src/fetch.py      # download the raw data
 python src/load.py       # load it into PostgreSQL
 python src/update.py     # daily incremental update
-python src/model.py      # clustering and charts
+python src/model.py      # clustering, charts and cluster table
+streamlit run src/dashboard.py   # dashboard at http://localhost:8501
 ```
 
 To update the database every day, schedule `run_update.bat` with Windows Task
 Scheduler. The analysis queries are in `sql/analysis.sql`.
+
+## Dashboard
+
+![Streamlit dashboard: filters, summary numbers and the earthquake map](images/dashboard.png)
+
+The filters start at M4.5+ since 1973, the complete part of the catalog. Click
+an earthquake on the map to see its details and a link to its USGS page. Times
+are shown in Turkish time; the database keeps them in UTC. The DBSCAN map and
+table at the bottom come from `model.py` and do not change with the filters.
 
 ## Results
 
@@ -130,7 +147,8 @@ Scheduler. The analysis queries are in `sql/analysis.sql`.
 
 ```
 earthquake-data-pipeline/
-├── images/              # charts made by model.py
+├── images/              # charts made by model.py, dashboard screenshot
+├── results/             # cluster table made by model.py, read by the dashboard
 ├── sql/
 │   ├── schema.sql       # tables, constraints, index
 │   ├── views.sql        # view earthquake_current
@@ -141,7 +159,8 @@ earthquake-data-pipeline/
 │   ├── transform.py     # transform
 │   ├── load.py          # load
 │   ├── update.py        # daily incremental update
-│   └── model.py         # DBSCAN clustering and charts
+│   ├── model.py         # DBSCAN clustering, charts and cluster table
+│   └── dashboard.py     # Streamlit dashboard
 ├── run_update.bat       # entry point for Windows Task Scheduler
 ├── .env.example         # template for database credentials
 └── requirements.txt
